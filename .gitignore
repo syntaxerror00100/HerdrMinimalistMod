@@ -1,0 +1,4 @@
+# Written by Herdr into mod folders on every start; never part of a mod.
+*.d.ts
+jsconfig.json
+node_modules/

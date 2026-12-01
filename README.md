@@ -1,0 +1,78 @@
+# Herdr Minimalist Mod
+
+My personal mods and layout for [Herdr](https://herdr.dev), kept here so every device gets the same setup.
+
+## What it adds
+
+- **Open in File Explorer from a pane header.** Hover a pane's header: a folder button appears before split / zoom / close. It opens the terminal's current folder (it follows `cd`) in File Explorer (Finder on macOS, `xdg-open` on Linux).
+- **Open in File Explorer from the terminal right-click menu.** Same action, after *Zoom*. It acts on the terminal you right-clicked, even when another pane has focus.
+
+Both are hidden for terminals on other machines (their folders aren't on this disk). If the file manager can't start, Herdr shows an error notification.
+
+## What's inside
+
+| Path | What it is |
+|---|---|
+| `mods/my-pane/` | Pane header: a copy of Herdr's shipped `pane` mod plus the folder button |
+| `mods/my-menu/` | Terminal right-click menu: a copy of Herdr's shipped `menu` mod plus the menu item |
+| `layouts/my-main.json` | A copy of Herdr's `main` layout that uses both: `"terminal_menu": "my-menu"` and the pane header `"mod": "my-pane"` |
+| `install.ps1` | Puts the mods and layouts into Herdr on this device |
+| `save.ps1` | Copies this device's own mods and layouts back into the repo |
+
+Herdr replaces its own shipped mods and layouts on every start, which is why these are copies with their own names.
+
+## Install on a device
+
+Windows (Herdr installed and started once):
+
+```powershell
+git clone https://github.com/syntaxerror00100/HerdrMinimalistMod.git
+cd HerdrMinimalistMod
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+It copies `mods/` and `layouts/` into `~/.config/herdr-app`, checks each mod with `herdr-app check` and switches the open window to `my-main`. Any file it replaces is backed up first to `~/.herdr-mod-backups/<time>/`. Running it again only updates what changed.
+
+Options: `-Layout <name>` picks the layout to switch to, `-NoSwitch` leaves the window's layout alone, `-HerdrHome <folder>` targets another Herdr home.
+
+macOS / Linux:
+
+```sh
+git clone https://github.com/syntaxerror00100/HerdrMinimalistMod.git
+cd HerdrMinimalistMod
+cp -R mods/. ~/.config/herdr-app/mods/
+cp layouts/*.json ~/.config/herdr-app/layouts/
+herdr-app check ~/.config/herdr-app/mods/my-pane && herdr-app check ~/.config/herdr-app/mods/my-menu
+herdr-app do layout.switch --name my-main
+```
+
+## Keep devices in sync
+
+On the device where you changed or added a mod:
+
+```powershell
+.\save.ps1
+git add -A
+git commit -m "Update mods"
+git push
+```
+
+`save.ps1` takes every mod and layout Herdr didn't ship (it reads Herdr's `installed.json` to tell them apart), so new mods are picked up without editing the script. It skips files Herdr writes itself (`*.d.ts`, `jsconfig.json`). A mod deleted from Herdr stays in the repo until you delete it here.
+
+On the other devices:
+
+```powershell
+git pull
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+## Undo
+
+- Switch back to Herdr's own layout with `ctrl-shift-l`, or `herdr-app do layout.switch --name main`.
+- To remove it completely, delete `mods/my-pane`, `mods/my-menu` and `layouts/my-main.json` from `~/.config/herdr-app`.
+- If a layout ever leaves the window unusable, `ctrl-alt-shift-escape` resets to Herdr's default layout.
+
+## Notes
+
+- Built from the `pane` and `menu` mods and the `main` layout that ship with Herdr 0.1.18 (`cloned_from` in each `mod.json` and in the layout). Changes Herdr later makes to those shipped files don't reach these copies. To pick them up, clone them again (`herdr-app do mod.clone --name pane --as my-pane`, after moving the old copy aside) and re-apply the folder button.
+- The mods only read the terminal's folder and start the system file manager with it as a single argument (no shell). They make no network calls.
