@@ -10,23 +10,37 @@ import { v_flex, h_flex } from "gpui-base";
 import { run, props, closeOverlay, openOverlay, theme, keys, terminals, spaces, panes, exec, notify, window as appWindow } from "herdr";
 
 // The system's file manager for this platform.
-function opener() {
-  const platform = appWindow()?.platform;
+function opener(platform) {
   if (platform === "windows") return "explorer.exe";
   if (platform === "macos") return "open";
   return "xdg-open";
 }
 
-// The right-clicked terminal's live folder, when it's on this computer (a remote
-// terminal's folder isn't on this disk), else null.
+// Opens a local folder in the system file manager. The folder text comes from the
+// terminal, and a program in it can set it to anything, so it is never passed as an
+// argument (a file, URL or switch there would be run or opened instead): the file
+// manager starts inside the folder and is given ".", and exec refuses to start unless
+// the folder exists and is a directory. Only drive-letter (Windows) or "/"-rooted
+// paths are accepted, so UNC and device paths (\\server\share, \\?\) never reach the network.
+function openFolder(folder) {
+  const platform = appWindow()?.platform;
+  const local = typeof folder === "string" && !/[\u0000-\u001f]/.test(folder) &&
+    (platform === "windows" ? /^[A-Za-z]:[\\/]/.test(folder) : folder.startsWith("/"));
+  if (!local) return Promise.reject(new Error("Not a local folder path"));
+  // explorer.exe exits 1 even when it opens the folder, so only a failure to start counts.
+  return exec(opener(platform), ["."], { cwd: folder, timeout: 10000 });
+}
+
+// The right-clicked terminal's live folder when it's on this computer (a remote
+// terminal's folder isn't on this disk), else null. Unknown counts as remote.
 function localFolder(tg, term) {
   const pane = panes().find((p) => p.pane === tg.pane);
   if (pane) {
     const space = spaces().find((s) => s.tabs.some((tab) => tab.id === pane.tab));
-    return !space?.machine && pane.cwd ? pane.cwd : null;
+    return space && !space.machine && pane.cwd ? pane.cwd : null;
   }
-  // Outside a tab: remote addresses carry a "<machine>/" prefix.
-  if (term && !String(term.address).includes("/") && term.cwd) return term.cwd;
+  // Outside a tab: only a bare address is this computer's ("vps/t7" is on vps).
+  if (term && term.machine == null && /^[A-Za-z0-9_-]+$/.test(String(term.address)) && term.cwd) return term.cwd;
   return null;
 }
 
@@ -140,10 +154,9 @@ export default class Menu extends View {
     if (!it) return;
     if (it[1] === "open-folder") {
       // Start the program before the menu closes (closing a mod cancels its tasks;
-      // an exec already started keeps running). explorer.exe exits 1 even when it
-      // opens the folder, so only a failure to start is reported.
+      // an exec already started keeps running).
       const folder = it[2].folder;
-      exec(opener(), [folder], { timeout: 10000 })
+      openFolder(folder)
         .catch((err) => notify({ title: "Couldn't open folder", body: `${folder}\n${err?.message ?? err}`, level: "error" }));
       closeOverlay(props()?.overlay);
       return;

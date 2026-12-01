@@ -1,6 +1,5 @@
 {
   "id": "root",
-  "terminal_menu": "my-menu",
   "cloned_from": {
     "name": "main",
     "version": "0.1.18"
@@ -184,5 +183,6 @@
   "traffic_lights": [
     12,
     16
-  ]
+  ],
+  "terminal_menu": "my-menu"
 }

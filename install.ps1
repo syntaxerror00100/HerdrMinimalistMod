@@ -14,12 +14,12 @@
   powershell -ExecutionPolicy Bypass -File .\install.ps1
 
 .EXAMPLE
-  .\install.ps1 -Layout my-main
+  .\install.ps1 -Layout minimalist
 #>
 param(
   # Herdr's home folder. Default: $env:HERDR_APP_HOME, else ~/.config/herdr-app.
   [string]$HerdrHome,
-  # Layout to switch to afterwards. Default: my-main, or the repo's only layout.
+  # Layout to switch to afterwards. Default: minimalist, or the repo's only layout.
   [string]$Layout,
   # Install and check, but don't switch the window's layout.
   [switch]$NoSwitch
@@ -122,7 +122,7 @@ foreach ($name in $mods) {
 
 if (-not $NoSwitch) {
   if (-not $Layout) {
-    if ($layouts -contains "my-main") { $Layout = "my-main" }
+    if ($layouts -contains "minimalist") { $Layout = "minimalist" }
     elseif ($layouts.Count -eq 1) { $Layout = $layouts[0] }
   }
   if ($Layout) {

@@ -11,11 +11,25 @@ import { h_flex } from "gpui-base";
 import { panes, props, run, theme, home, layout, spaces, exec, notify, window as appWindow } from "herdr";
 
 // The system's file manager for this platform.
-function opener() {
-  const platform = appWindow()?.platform;
+function opener(platform) {
   if (platform === "windows") return "explorer.exe";
   if (platform === "macos") return "open";
   return "xdg-open";
+}
+
+// Opens a local folder in the system file manager. The folder text comes from the
+// terminal, and a program in it can set it to anything, so it is never passed as an
+// argument (a file, URL or switch there would be run or opened instead): the file
+// manager starts inside the folder and is given ".", and exec refuses to start unless
+// the folder exists and is a directory. Only drive-letter (Windows) or "/"-rooted
+// paths are accepted, so UNC and device paths (\\server\share, \\?\) never reach the network.
+function openFolder(folder) {
+  const platform = appWindow()?.platform;
+  const local = typeof folder === "string" && !/[\u0000-\u001f]/.test(folder) &&
+    (platform === "windows" ? /^[A-Za-z]:[\\/]/.test(folder) : folder.startsWith("/"));
+  if (!local) return Promise.reject(new Error("Not a local folder path"));
+  // explorer.exe exits 1 even when it opens the folder, so only a failure to start counts.
+  return exec(opener(platform), ["."], { cwd: folder, timeout: 10000 });
 }
 
 // Match the first visible tab frame, including the active child of a stack.
@@ -77,21 +91,16 @@ export default class Pane extends View {
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .on_click((_e, cx) => {
         cx.stop_propagation();
-        cx.spawn(async () => {
-          try {
-            // explorer.exe exits 1 even when it opens the folder, so the exit code is ignored.
-            await exec(opener(), [cwd], { timeout: 10000 });
-          } catch (err) {
-            notify({ title: "Couldn't open folder", body: `${cwd}\n${err?.message ?? err}`, level: "error" });
-          }
-        });
+        openFolder(cwd).catch((err) =>
+          notify({ title: "Couldn't open folder", body: `${cwd}\n${err?.message ?? err}`, level: "error" }));
       })
       .child(svg("mods/my-pane/folder-open.svg").size(14));
   }
 
+  // On this computer: its space is known and has no machine. Unknown counts as remote.
   isLocal(p) {
     const space = spaces().find((s) => s.tabs.some((tab) => tab.id === p.tab));
-    return !space?.machine;
+    return Boolean(space) && !space.machine;
   }
 
   render(cx) {

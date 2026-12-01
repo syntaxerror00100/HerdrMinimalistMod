@@ -15,7 +15,7 @@ Both are hidden for terminals on other machines (their folders aren't on this di
 |---|---|
 | `mods/my-pane/` | Pane header: a copy of Herdr's shipped `pane` mod plus the folder button |
 | `mods/my-menu/` | Terminal right-click menu: a copy of Herdr's shipped `menu` mod plus the menu item |
-| `layouts/my-main.json` | A copy of Herdr's `main` layout that uses both: `"terminal_menu": "my-menu"` and the pane header `"mod": "my-pane"` |
+| `layouts/minimalist.json` | A copy of Herdr's `main` layout that uses both: `"terminal_menu": "my-menu"` and the pane header `"mod": "my-pane"` |
 | `install.ps1` | Puts the mods and layouts into Herdr on this device |
 | `save.ps1` | Copies this device's own mods and layouts back into the repo |
 
@@ -31,7 +31,7 @@ cd HerdrMinimalistMod
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-It copies `mods/` and `layouts/` into `~/.config/herdr-app`, checks each mod with `herdr-app check` and switches the open window to `my-main`. Any file it replaces is backed up first to `~/.herdr-mod-backups/<time>/`. Running it again only updates what changed.
+It copies `mods/` and `layouts/` into `~/.config/herdr-app`, checks each mod with `herdr-app check` and switches the open window to `minimalist`. Any file it replaces is backed up first to `~/.herdr-mod-backups/<time>/`. Running it again only updates what changed.
 
 Options: `-Layout <name>` picks the layout to switch to, `-NoSwitch` leaves the window's layout alone, `-HerdrHome <folder>` targets another Herdr home.
 
@@ -43,7 +43,7 @@ cd HerdrMinimalistMod
 cp -R mods/. ~/.config/herdr-app/mods/
 cp layouts/*.json ~/.config/herdr-app/layouts/
 herdr-app check ~/.config/herdr-app/mods/my-pane && herdr-app check ~/.config/herdr-app/mods/my-menu
-herdr-app do layout.switch --name my-main
+herdr-app do layout.switch --name minimalist
 ```
 
 ## Keep devices in sync
@@ -69,10 +69,10 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 ## Undo
 
 - Switch back to Herdr's own layout with `ctrl-shift-l`, or `herdr-app do layout.switch --name main`.
-- To remove it completely, delete `mods/my-pane`, `mods/my-menu` and `layouts/my-main.json` from `~/.config/herdr-app`.
+- To remove it completely, delete `mods/my-pane`, `mods/my-menu` and `layouts/minimalist.json` from `~/.config/herdr-app`.
 - If a layout ever leaves the window unusable, `ctrl-alt-shift-escape` resets to Herdr's default layout.
 
 ## Notes
 
 - Built from the `pane` and `menu` mods and the `main` layout that ship with Herdr 0.1.18 (`cloned_from` in each `mod.json` and in the layout). Changes Herdr later makes to those shipped files don't reach these copies. To pick them up, clone them again (`herdr-app do mod.clone --name pane --as my-pane`, after moving the old copy aside) and re-apply the folder button.
-- The mods only read the terminal's folder and start the system file manager with it as a single argument (no shell). They make no network calls.
+- The terminal's folder comes from the terminal itself, so a program running in it (an ssh session, a file you `cat`) can set it to anything. The mods therefore accept only a local path (a drive letter on Windows, `/`-rooted elsewhere; never `\\server\share` or `\\?\` paths) and never pass the folder as an argument: the file manager starts *inside* the folder and is given `.`, so a file, URL or switch can't be run or opened in its place, and it won't start at all unless the folder exists and is a directory. Terminals on other machines, or ones whose machine is unknown, get no button. The mods make no network calls.
