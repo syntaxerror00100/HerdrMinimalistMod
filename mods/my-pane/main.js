@@ -22,7 +22,9 @@ function opener(platform) {
 // argument (a file, URL or switch there would be run or opened instead): the file
 // manager starts inside the folder and is given ".", and exec refuses to start unless
 // the folder exists and is a directory. Only drive-letter (Windows) or "/"-rooted
-// paths are accepted, so UNC and device paths (\\server\share, \\?\) never reach the network.
+// paths are accepted, so a literal UNC or device path (\\server\share, \\?\) is refused.
+// A drive letter mapped to a share, or a link on disk, is followed as Explorer would:
+// those are set up on this computer, and refusing them would break opening real folders.
 function openFolder(folder) {
   const platform = appWindow()?.platform;
   const local = typeof folder === "string" && !/[\u0000-\u001f]/.test(folder) &&
