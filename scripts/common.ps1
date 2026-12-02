@@ -78,13 +78,6 @@ function Find-HerdrApp {
 # Runs herdr-app and waits for it. Windows marks herdr-app.exe as a GUI program, so
 # PowerShell doesn't wait for it or set $LASTEXITCODE unless its output is piped.
 function Invoke-HerdrApp([string]$Exe, [string[]]$Arguments) {
-  return Invoke-Program $Exe $Arguments
-}
-
-# Runs a program, waits for it, and returns its exit code and output (stderr too) as
-# text. Under $ErrorActionPreference = "Stop", Windows PowerShell 5.1 would otherwise
-# stop at a native program's first stderr line.
-function Invoke-Program([string]$Exe, [string[]]$Arguments) {
   $previous = $ErrorActionPreference
   $ErrorActionPreference = "Continue"
   try {

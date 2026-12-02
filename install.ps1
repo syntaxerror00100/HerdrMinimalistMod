@@ -7,10 +7,8 @@
   so the layouts find them. Any file it changes or removes there is backed up
   first to ~/.herdr-mod-backups/<time>/ (outside Herdr's home, so Herdr never
   loads a backup as a mod). A name Herdr itself ships is skipped, because Herdr
-  would replace it on its next start. The Claude Code plugins in claude-mods/
-  are installed for this user from this folder (when `claude` is on PATH).
-  Each mod is then checked with `herdr-app check`, and the open window
-  switches to the layout.
+  would replace it on its next start. Each mod is then checked with
+  `herdr-app check`, and the open window switches to the layout.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\install.ps1
@@ -104,50 +102,14 @@ foreach ($file in Get-ChildItem -LiteralPath (Join-Path $repo "layouts") -File -
 
 if ($script:backedUp) { Write-Host "`nBacked up $($script:backedUp) replaced file(s) to $backup" }
 
-# Claude Code plugins (claude-mods/), installed for this user from this folder's
-# marketplace (.claude-plugin/marketplace.json). Claude Code then reads them from
-# here, not from a copy: after a git pull, /reload-plugins in a running session
-# (or a new session) picks the changes up. The Agent detail panel needs
-# herdr-agent-feed to see Claude Code's sub-agents.
-$marketplaceFile = Join-Path $repo ".claude-plugin\marketplace.json"
-$pluginsFailed = 0
-if (Test-Path -LiteralPath $marketplaceFile) {
-  $marketplace = Get-Content -LiteralPath $marketplaceFile -Raw | ConvertFrom-Json
-  $claude = Get-Command claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-  if (-not $claude) {
-    Write-Warning "Claude Code ('claude') wasn't found, so its plugins weren't installed: the Agent detail panel will show only Herdr's own status. Install Claude Code, then run this script again."
-  } else {
-    $installed = @()
-    $r = Invoke-Program $claude.Source @("plugin", "list", "--json")
-    if ($r.Code -eq 0) {
-      try { $installed = @(($r.Output | ConvertFrom-Json) | ForEach-Object { $_.id }) } catch { $installed = @() }
-    }
-    foreach ($plugin in $marketplace.plugins) {
-      $id = "$($plugin.name)@$($marketplace.name)"
-      if ($installed -contains $id) {
-        Write-Host ("plugin  {0,-20} installed" -f $plugin.name)
-        continue
-      }
-      $r = Invoke-Program $claude.Source @("plugin", "install", $plugin.name, "--marketplace", $repo, "--scope", "user")
-      if ($r.Code -eq 0) {
-        Write-Host ("plugin  {0,-20} installed now; run /reload-plugins in open Claude Code sessions" -f $plugin.name)
-      } else {
-        Write-Warning "Couldn't install the Claude Code plugin '$id'.`n$($r.Output)"
-        $pluginsFailed++
-      }
-    }
-  }
-}
-
 $exe = Find-HerdrApp
 if (-not $exe) {
   Write-Warning "herdr-app wasn't found, so the mods weren't checked. Open Herdr and press ctrl-shift-l to switch layouts."
-  if ($pluginsFailed) { exit 1 }
   exit 0
 }
 
 Write-Host ""
-$failed = $pluginsFailed
+$failed = 0
 foreach ($name in $mods) {
   $r = Invoke-HerdrApp $exe @("check", (Join-Path (Join-Path $HerdrHome "mods") $name))
   if ($r.Code -eq 0) {

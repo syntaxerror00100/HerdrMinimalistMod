@@ -2,6 +2,3 @@
 *.d.ts
 jsconfig.json
 node_modules/
-
-# Written by Claude Code beside a plugin it loads; never part of the plugin.
-.claude-plugin/types/

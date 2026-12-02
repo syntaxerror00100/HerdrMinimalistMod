@@ -79,7 +79,7 @@
           "id": "tabs",
           "type": "block",
           "content": {
-            "mod": "my-tabs"
+            "mod": "tabs"
           },
           "size": {
             "px": 42
@@ -151,18 +151,6 @@
               "min": 280,
               "max": 900,
               "hidden": true
-            },
-            {
-              "id": "agent-detail",
-              "type": "block",
-              "content": {
-                "mod": "agent-detail"
-              },
-              "size": {
-                "px": 340
-              },
-              "min": 260,
-              "max": 640
             }
           ],
           "padding": 8,
