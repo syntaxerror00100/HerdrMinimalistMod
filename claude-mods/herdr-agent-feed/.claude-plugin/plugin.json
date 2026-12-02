@@ -1,0 +1,6 @@
+{
+  "name": "herdr-agent-feed",
+  "version": "0.1.0",
+  "description": "Writes this session's agent and sub-agents (name, model, effort, tokens, time, activity) to ~/.claude/herdr-agents/<terminal>.json for Herdr's Agent detail panel.",
+  "author": { "name": "syntaxerror00100" }
+}

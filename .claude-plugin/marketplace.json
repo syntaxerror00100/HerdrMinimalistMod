@@ -1,0 +1,12 @@
+{
+  "name": "herdr-minimalist",
+  "owner": { "name": "syntaxerror00100" },
+  "description": "Claude Code side of the Herdr minimalist layout: what its panels need from Claude Code sessions.",
+  "plugins": [
+    {
+      "name": "herdr-agent-feed",
+      "source": "./claude-mods/herdr-agent-feed",
+      "description": "Feeds the minimalist layout's Agent detail panel: each Claude Code session's agent and sub-agents, with model, effort, tokens, time and activity."
+    }
+  ]
+}
