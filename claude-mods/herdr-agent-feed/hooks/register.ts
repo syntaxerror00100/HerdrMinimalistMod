@@ -1,13 +1,19 @@
-import type { AgentInfo, EngineInterface, Register } from 'claude-code'
+import type { AgentInfo, CommandRunResult, EngineInterface, PromptSubmitResult, Register } from 'claude-code'
 
 // Feeds Herdr's "agent-detail" panel. While this session runs in a Herdr
 // terminal (HC_TERMINAL_ID is set), it writes the main agent and every
 // sub-agent to ~/.claude/herdr-agents/<terminal>.json: when something changed
 // (checked every TICK_MS), and at least every HEARTBEAT_MS so the panel can
 // tell a live session from one that died. The file goes when the session ends.
+//
+// It also adds the hidden command `/herdr-view <agent id | main>`, which the
+// panel types into this terminal when someone clicks an agent there: it puts
+// that agent's transcript in the main view, as picking it in the footer's
+// agent list does.
 
 const TICK_MS = 1500
 const HEARTBEAT_MS = 15_000
+const VIEW_COMMAND = 'herdr-view'
 
 type Activity = { text: string; at: number }
 type Usage = NonNullable<AgentInfo['usage']>[number]
@@ -24,11 +30,20 @@ const feed = {
   waitingFor: undefined as string | undefined,
   turnStartedAt: undefined as number | undefined,
   lastTurnMs: undefined as number | undefined,
-  task: '',
   mainEffort: undefined as string | undefined,
+  // The effort the main loop's last model request carried (after the
+  // engine's per-model limits); wins over the saved setting once known.
+  stepEffort: undefined as string | undefined,
   // Tool calls under way, per loop ('main' or an agent id), newest last.
   running: new Map<string, Activity[]>(),
   endedAt: new Map<string, number>(),
+  // Claude Code's own agent list under the prompt, as its AgentRow site last
+  // asked: whether each agent's row is hidden there.
+  rowHidden: new Map<string, boolean>(),
+  // The agent whose transcript the terminal shows; undefined for the main one.
+  viewing: undefined as string | undefined,
+  // Whether /herdr-view is registered, so the panel may use it.
+  canView: false,
 }
 
 const oneLine = (s: string, max: number): string => {
@@ -81,11 +96,6 @@ function describe(tool: string, input: Record<string, unknown>): string {
 const total = (a: AgentInfo, pick: (u: Usage) => number): number =>
   (a.usage ?? []).reduce((n, u) => n + pick(u), 0)
 
-// A turn's text that a person typed, not a notice the engine wakes the loop with.
-const isPrompt = (text: string): boolean => {
-  const t = text.trim()
-  return t !== '' && !/^<(task-notification|system-reminder|local-command|command-name|command-message)\b/.test(t)
-}
 
 const isActive = (status: AgentInfo['status']): boolean =>
   status === 'running' || status === 'pending' || status === 'waiting'
@@ -105,15 +115,16 @@ async function publish($: EngineInterface): Promise<void> {
     // HC_TERMINAL_ID too; only the interactive session owns the file.
     const surfaces = await $.session.surfaces()
     if (!surfaces.includes('terminal')) return
-    const [list, usage, model, sessionId, cwd, now] = await Promise.all([
+    const [list, usage, model, sessionId, cwd, box, now] = await Promise.all([
       $.agent.list(),
       $.session.usage(),
       $.session.model(),
       $.session.id(),
       $.session.cwd(),
+      $.prompt.read(),
       $.clock.now(),
     ])
-    const mainEffort = feed.mainEffort ?? null
+    const mainEffort = feed.stepEffort ?? feed.mainEffort ?? null
     const agents = list.map(a => {
       const active = isActive(a.status)
       if (active) feed.endedAt.delete(a.id)
@@ -140,10 +151,19 @@ async function publish($: EngineInterface): Promise<void> {
         ...(active ? doing(a.id) : { activity: null, since: null, more: 0 }),
         startedAt: a.startTime,
         endedAt: active ? null : (feed.endedAt.get(a.id) ?? null),
+        taskStatus: a.taskStatus,
+        hasRow: a.hasRow,
+        rowHidden: feed.rowHidden.get(a.id) ?? null,
+        // Whether Claude Code's agent list under the prompt shows it: it has
+        // a row there that isn't hidden, and it isn't a subagent that ended
+        // (the engine keeps that row, undrawn, until it drops the task). A
+        // teammate stays while it waits for messages, and goes when it shuts
+        // down. The panel lists the same agents.
+        listed: a.hasRow && feed.rowHidden.get(a.id) !== true && !(a.kind === 'local_agent' && !active),
       }
     })
     const body = {
-      v: 1,
+      v: 2,
       app: 'claude-code',
       terminal: feed.terminal,
       sessionId,
@@ -153,7 +173,6 @@ async function publish($: EngineInterface): Promise<void> {
         effort: mainEffort,
         state: feed.state,
         waitingFor: feed.waitingFor ?? null,
-        task: feed.task === '' ? null : feed.task,
         ...doing('main'),
         sessionStartedAt: usage.startedAt,
         turnStartedAt: feed.state === 'idle' ? null : (feed.turnStartedAt ?? null),
@@ -162,6 +181,11 @@ async function publish($: EngineInterface): Promise<void> {
         contextWindow: usage.context.window,
         contextPercent: usage.context.percent ?? null,
         costUsd: usage.cost?.usd ?? null,
+        viewing: feed.viewing ?? null,
+        canView: feed.canView,
+        // Only whether the prompt box holds a half-typed message, never its
+        // text: the panel waits rather than type after it.
+        draft: box.text.trim() !== '',
       },
       agents,
     }
@@ -192,11 +216,65 @@ async function readEffort($: EngineInterface): Promise<void> {
         : undefined
 }
 
+// /herdr-view: puts an agent's transcript in the main view (`main` or nothing:
+// the main conversation's). The person's own command, typed by the panel, so
+// `$.ui.view` may move the view. Its line goes in no request to the model.
+async function showAgent($: EngineInterface, arg: string): Promise<CommandRunResult> {
+  const wanted = arg.trim()
+  let agentId: string | undefined
+  if (wanted !== '' && wanted !== 'main') {
+    const list = await $.agent.list()
+    agentId = (list.find(a => a.id === wanted) ?? list.find(a => a.name === wanted))?.id
+    if (agentId === undefined) {
+      $.ui.toast(`No agent ${oneLine(wanted, 60)} in this session.`)
+      return { isTextDisplayOnly: true }
+    }
+  }
+  const shown = await $.ui.view(agentId === undefined ? {} : { agentId })
+  if (shown.deny !== undefined) {
+    $.ui.toast(`Can't show that agent: ${shown.deny}`)
+  } else {
+    feed.viewing = agentId
+    void publish($)
+  }
+  return { isTextDisplayOnly: true }
+}
+
+// A /herdr-view the panel typed landed after a half-typed message and went in
+// with it ("fix the tests/herdr-view main"). Keep that line out of the
+// conversation, put the person's text back in the prompt box, and still show
+// the agent.
+const MERGED_VIEW = /^([\s\S]*?)\/herdr-view[ \t]+(\S+)[ \t]*$/
+
+async function rescueDraft($: EngineInterface, draft: string, arg: string): Promise<PromptSubmitResult> {
+  const box = await $.prompt.read()
+  await $.prompt
+    .fill({ text: draft, mode: box.text.trim() === '' ? 'replace' : 'insert' })
+    .catch(() => undefined)
+  await showAgent($, arg)
+  return { drop: 'Kept your message in the prompt: the Agents panel had typed after it.' }
+}
+
 async function start($: EngineInterface): Promise<void> {
   feed.terminal = (await $.env.get('HC_TERMINAL_ID')) ?? ''
   const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
   if (feed.terminal === '' || home === undefined) return
   feed.file = `${home.replace(/[\\/]+$/, '')}/.claude/herdr-agents/${feed.terminal}.json`
+  await $.command
+    .register({
+      name: VIEW_COMMAND,
+      description: "Show an agent's transcript in the main view (used by Herdr's Agents panel)",
+      argumentHint: '<agent id | main>',
+      immediate: true,
+      isHidden: true,
+      isTerminalOnly: true,
+    })
+    .then(() => {
+      feed.canView = true
+    })
+    .catch(() => {
+      feed.canView = false
+    })
   await readEffort($)
   feed.timer?.cancel()
   feed.timer = $.clock.every(TICK_MS, () => void publish($))
@@ -220,7 +298,6 @@ export const register: Register = on => {
 
   on('session.end', async ($, e, next) => {
     if (e.reason === 'clear') {
-      feed.task = ''
       feed.lastTurnMs = undefined
       feed.endedAt.clear()
       feed.running.clear()
@@ -228,6 +305,36 @@ export const register: Register = on => {
       await stop($)
     }
     return next(e)
+  })
+
+  on('command.run', { command: VIEW_COMMAND }, ($, e) => showAgent($, e.args)).catch(() => ({
+    isTextDisplayOnly: true as const,
+  }))
+
+  on('prompt.submit', ($, e, next) => {
+    const merged = e.text.startsWith(`/${VIEW_COMMAND}`) ? null : MERGED_VIEW.exec(e.text)
+    if (merged === null) return next(e)
+    return rescueDraft($, merged[1] ?? '', merged[2] ?? '')
+  }).catch((_$, e, next) => next(e))
+
+  // Each row of the terminal's agent list: remember whether it is hidden, so
+  // the panel lists what the person sees there. Drawn as the engine draws it.
+  on('ui.render', { component: 'AgentRow' }, (_$, e, next) => {
+    if (e.surface === 'terminal') feed.rowHidden.set(e.props.id, e.props.isHidden)
+    return next(e)
+  })
+
+  // Which transcript the terminal shows; the footer's agent list moves it too.
+  on('ui.render', { component: 'AbovePrompt' }, (_$, e, next) => {
+    feed.viewing = e.props.view.agentId
+    return next(e)
+  })
+
+  // Each model request of the main loop: the effort it really carries. The
+  // event streams, so the hook forwards the stream unchanged.
+  on('turn.step', async function* (_$, e, next) {
+    if (e.agentId === undefined && typeof e.effort === 'string') feed.stepEffort = e.effort
+    return yield* next(e)
   })
 
   on('session.state', (_$, e, next) => {
@@ -239,7 +346,6 @@ export const register: Register = on => {
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
       feed.turnStartedAt = await $.clock.now()
-      if (isPrompt(e.text)) feed.task = oneLine(e.text, 400)
       await readEffort($)
     } else {
       feed.endedAt.delete(e.agentId)
