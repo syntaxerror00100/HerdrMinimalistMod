@@ -31,7 +31,13 @@ Herdr replaces its own shipped mods and layouts on every start, which is why the
 
 ## Install on a device
 
-Windows (Herdr installed and started once):
+### Requirements
+
+- [Herdr](https://herdr.dev), installed and started once (so `~/.config/herdr-app` exists).
+- [Claude Code](https://claude.com/claude-code), with `claude` on PATH, for the Agent detail panel. The install puts a Claude Code plugin in place (`herdr-agent-feed`, see below) that reports each session's agents to the panel. Everything else works without Claude Code; without the plugin the panel shows only Herdr's own status for each agent.
+- Git, to clone and pull this repo.
+
+### Windows
 
 ```powershell
 git clone https://github.com/syntaxerror00100/HerdrMinimalistMod.git
@@ -43,9 +49,17 @@ It copies `mods/` and `layouts/` into `~/.config/herdr-app`, installs the Claude
 
 The plugin is installed from this folder (a marketplace named `herdr-minimalist`), and Claude Code reads it from here rather than from a copy. So keep the clone where it is: moving or deleting it breaks the plugin until you run `install.ps1` again from the new place.
 
+If `claude` wasn't on PATH when you ran `install.ps1`, it warns and skips the plugin. Install Claude Code and run `install.ps1` again, or install the plugin by hand from the clone's folder:
+
+```powershell
+claude plugin install herdr-agent-feed --marketplace "$PWD" --scope user
+```
+
+`claude plugin list` shows `herdr-agent-feed@herdr-minimalist` once it's installed. Then run `/reload-plugins` in any Claude Code session that's already open.
+
 Options: `-Layout <name>` picks the layout to switch to, `-NoSwitch` leaves the window's layout alone, `-HerdrHome <folder>` targets another Herdr home.
 
-macOS / Linux:
+### macOS / Linux
 
 ```sh
 git clone https://github.com/syntaxerror00100/HerdrMinimalistMod.git
