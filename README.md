@@ -6,8 +6,10 @@ My personal mods and layout for [Herdr](https://herdr.dev), kept here so every d
 
 - **Open in File Explorer from a pane header.** Hover a pane's header: a folder button appears before split / zoom / close. It opens the terminal's current folder (it follows `cd`) in File Explorer (Finder on macOS, `xdg-open` on Linux).
 - **Open in File Explorer from the terminal right-click menu.** Same action, after *Zoom*. It acts on the terminal you right-clicked, even when another pane has focus.
+- **Open in VS Code from the terminal right-click menu.** Below *Open in File Explorer*: runs `code .` in the terminal's current folder (a new VS Code window, or the one already showing that folder). It shows only when VS Code's `code` command is on your PATH (the VS Code installer adds it on Windows; on macOS run *Shell Command: Install 'code' command in PATH* in VS Code). The menu remembers where `code` is and checks again every 10 minutes, so the item shows at once except on the first menu after Herdr starts.
+- **Open a Visual Studio solution from the terminal right-click menu** (Windows). When the terminal's current folder has `.sln` or `.slnx` files directly in it (not in subfolders), the menu shows *Open &lt;name&gt;.sln* below *Open in VS Code*, one item per solution (at most 3). It opens with the program Windows has for the file: normally the Visual Studio Version Selector, which starts the Visual Studio the solution was made for. The items appear about 0.2 s after the menu opens, once PowerShell has listed the folder.
 
-Both are hidden for terminals on other machines (their folders aren't on this disk). If the file manager can't start, Herdr shows an error notification.
+All of these are hidden for terminals on other machines (their folders aren't on this disk). If the folder, VS Code or the solution can't be opened, Herdr shows an error notification.
 
 ## Recommended: claude-code-mods
 
@@ -27,7 +29,7 @@ Then run `/reload-plugins` in any Claude Code session that's already open.
 | Path | What it is |
 |---|---|
 | `mods/my-pane/` | Pane header: a copy of Herdr's shipped `pane` mod plus the folder button |
-| `mods/my-menu/` | Terminal right-click menu: a copy of Herdr's shipped `menu` mod plus the menu item |
+| `mods/my-menu/` | Terminal right-click menu: a copy of Herdr's shipped `menu` mod plus the File Explorer, VS Code and solution items. Its `mod.json` sets the popup to 260×312 px (Herdr's default is 220×260) so all three fit with one solution; a longer list scrolls |
 | `layouts/minimalist.json` | A copy of Herdr's `main` layout that uses both: `"terminal_menu": "my-menu"` and the pane header `"mod": "my-pane"` |
 | `install.ps1` | Puts the mods and layouts into Herdr on this device |
 | `save.ps1` | Copies this device's own mods and layouts back into the repo |
