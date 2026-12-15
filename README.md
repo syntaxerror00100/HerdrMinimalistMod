@@ -9,7 +9,9 @@ My personal mods and layout for [Herdr](https://herdr.dev), kept here so every d
 - **Open in VS Code from the terminal right-click menu.** Below *Open in File Explorer*: runs `code .` in the terminal's current folder (a new VS Code window, or the one already showing that folder). It shows only when VS Code's `code` command is on your PATH (the VS Code installer adds it on Windows; on macOS run *Shell Command: Install 'code' command in PATH* in VS Code). The menu remembers where `code` is and checks again every 10 minutes, so the item shows at once except on the first menu after Herdr starts.
 - **Open a Visual Studio solution from the terminal right-click menu** (Windows). When the terminal's current folder has `.sln` or `.slnx` files directly in it (not in subfolders), the menu shows *Open &lt;name&gt;.sln* below *Open in VS Code*, one item per solution (at most 3). It opens with the program Windows has for the file: normally the Visual Studio Version Selector, which starts the Visual Studio the solution was made for. The items appear about 0.2 s after the menu opens, once PowerShell has listed the folder.
 
-All of these are hidden for terminals on other machines (their folders aren't on this disk). If the folder, VS Code or the solution can't be opened, Herdr shows an error notification.
+- **Open a folder as a new space.** In the sidebar's *Spaces* header, a folder button before `+` opens the system's folder picker; the folder you choose becomes a new space on this computer, named by Herdr as usual (its repo, else its folder). `+` still makes a space in the focused terminal's folder. The button is hidden when the sidebar is narrowed to its rail.
+
+The terminal and pane items are hidden for terminals on other machines (their folders aren't on this disk). If the folder, VS Code or the solution can't be opened, Herdr shows an error notification.
 
 ## Recommended: claude-code-mods
 
@@ -30,7 +32,8 @@ Then run `/reload-plugins` in any Claude Code session that's already open.
 |---|---|
 | `mods/my-pane/` | Pane header: a copy of Herdr's shipped `pane` mod plus the folder button |
 | `mods/my-menu/` | Terminal right-click menu: a copy of Herdr's shipped `menu` mod plus the File Explorer, VS Code and solution items. Its `mod.json` sets the popup to 260×312 px (Herdr's default is 220×260) so all three fit with one solution; a longer list scrolls |
-| `layouts/minimalist.json` | A copy of Herdr's `main` layout that uses both: `"terminal_menu": "my-menu"` and the pane header `"mod": "my-pane"` |
+| `mods/my-spaces/` | Sidebar *Spaces* list: a copy of Herdr's shipped `spaces` mod plus the open-folder button |
+| `layouts/minimalist.json` | A copy of Herdr's `main` layout that uses all three: `"terminal_menu": "my-menu"`, the pane header `"mod": "my-pane"` and the Spaces block `"mod": "my-spaces"` |
 | `install.ps1` | Puts the mods and layouts into Herdr on this device |
 | `save.ps1` | Copies this device's own mods and layouts back into the repo |
 
@@ -62,7 +65,7 @@ git clone https://github.com/syntaxerror00100/HerdrMinimalistMod.git
 cd HerdrMinimalistMod
 cp -R mods/. ~/.config/herdr-app/mods/
 cp layouts/*.json ~/.config/herdr-app/layouts/
-herdr-app check ~/.config/herdr-app/mods/my-pane && herdr-app check ~/.config/herdr-app/mods/my-menu
+for m in my-pane my-menu my-spaces; do herdr-app check ~/.config/herdr-app/mods/$m; done
 herdr-app do layout.switch --name minimalist
 ```
 
@@ -105,10 +108,10 @@ Then run `/reload-plugins` in any Claude Code session that's open.
 ## Undo
 
 - Switch back to Herdr's own layout with `ctrl-shift-l`, or `herdr-app do layout.switch --name main`.
-- To remove it completely, delete `mods/my-pane`, `mods/my-menu` and `layouts/minimalist.json` from `~/.config/herdr-app`.
+- To remove it completely, delete `mods/my-pane`, `mods/my-menu`, `mods/my-spaces` and `layouts/minimalist.json` from `~/.config/herdr-app`.
 - If a layout ever leaves the window unusable, `ctrl-alt-shift-escape` resets to Herdr's default layout.
 
 ## Notes
 
-- Built from the `pane` and `menu` mods and the `main` layout that ship with Herdr 0.1.18 (`cloned_from` in each `mod.json` and in the layout). Changes Herdr later makes to those shipped files don't reach these copies. To pick them up, clone them again (`herdr-app do mod.clone --name pane --as my-pane`, after moving the old copy aside) and re-apply the folder button.
+- Built from the `pane` and `menu` mods and the `main` layout that ship with Herdr 0.1.18, and the `spaces` mod from Herdr 0.1.21 (`cloned_from` in each `mod.json` and in the layout). Changes Herdr later makes to those shipped files don't reach these copies. To pick them up, clone them again (`herdr-app do mod.clone --name pane --as my-pane`, after moving the old copy aside) and re-apply the additions.
 - The terminal's folder comes from the terminal itself, so a program running in it (an ssh session, a file you `cat`) can set it to anything. The mods therefore accept only a drive-letter path on Windows or a `/`-rooted one elsewhere, and refuse literal `\\server\share` and `\\?\` paths. A drive letter you mapped to a network share, or a link on disk, is followed as Explorer would follow it: those are set up on your computer, and refusing them would stop the button from opening real folders there and never pass the folder as an argument: the file manager starts *inside* the folder and is given `.`, so a file, URL or switch can't be run or opened in its place, and it won't start at all unless the folder exists and is a directory. Terminals on other machines, or ones whose machine is unknown, get no button. The mods make no network calls.
