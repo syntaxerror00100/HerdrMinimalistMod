@@ -138,7 +138,7 @@
                       "id": "changes",
                       "type": "block",
                       "content": {
-                        "mod": "changes"
+                        "mod": "my-changes"
                       }
                     }
                   ],
@@ -146,10 +146,10 @@
                 }
               ],
               "size": {
-                "px": 368
+                "px": 860
               },
               "min": 280,
-              "max": 900,
+              "max": 1600,
               "hidden": true
             }
           ],
